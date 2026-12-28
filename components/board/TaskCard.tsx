@@ -1,12 +1,14 @@
 "use client"
 
+import { Avatar } from "@/components/ui/Avatar"
+
 import * as React from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Card, CardContent } from "@/components/ui/Card"
 import { Badge } from "@/components/ui/Badge"
 import { Task } from "@/types"
-import { Calendar, CheckSquare, MessageSquare } from "lucide-react"
+import { Calendar, CheckSquare } from "lucide-react"
 
 interface TaskCardProps {
   task: Task
@@ -94,11 +96,7 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
           {task.assignee && (
             <div className="group/avatar relative h-7 w-7 ring-2 ring-background transition-transform hover:scale-110">
               <div className="h-full w-full overflow-hidden rounded-full border border-border/50 bg-surface shadow-sm">
-                <img
-                  src={task.assignee.avatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${task.assignee.name}&backgroundColor=e2e8f0`}
-                  alt={task.assignee.name}
-                  className="h-full w-full object-cover"
-                />
+                <Avatar name={task.assignee.name} src={task.assignee.avatar} />
               </div>
               <div className="absolute -top-8 left-1/2 -translate-x-1/2 rounded bg-foreground px-2 py-1 text-[10px] font-bold text-background opacity-0 transition-opacity group-hover/avatar:opacity-100 pointer-events-none whitespace-nowrap">
                 {task.assignee.name}

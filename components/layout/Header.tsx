@@ -1,10 +1,12 @@
 "use client"
 
+import { Avatar } from "@/components/ui/Avatar"
+
 import * as React from "react"
 import { usePathname } from "next/navigation"
 import { Search, Bell, Menu } from "lucide-react"
 import { useBoard } from "@/context/BoardContext"
-import { cn } from "@/lib/utils"
+import Link from "next/link"
 
 interface HeaderProps {
   onMenuClick?: () => void
@@ -12,7 +14,7 @@ interface HeaderProps {
 
 export function Header({ onMenuClick }: HeaderProps) {
   const pathname = usePathname()
-  const { boardData } = useBoard()
+  const { boardData, name, saving } = useBoard()
   
   const getPageTitle = () => {
     if (pathname === "/dashboard") return "Dashboard"
@@ -60,13 +62,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold" />
         </button>
 
-        <div className="h-8 w-8 overflow-hidden rounded-full border border-border shrink-0">
-          <img
-            src="https://api.dicebear.com/7.x/notionists/svg?seed=Felix&backgroundColor=e2e8f0"
-            alt="User avatar"
-            className="h-full w-full object-cover"
-          />
-        </div>
+        <Link href="/account/profile" prefetch={false} onClick={event => { if (saving && !window.confirm("Leave with unsaved board changes?")) event.preventDefault() }} aria-label="Your profile" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full font-semibold text-primary"><Avatar name={name} /></Link>
       </div>
     </header>
   )

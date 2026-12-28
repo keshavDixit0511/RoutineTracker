@@ -16,7 +16,7 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Sidebar({ className, onItemClick, ...props }: SidebarProps) {
   const pathname = usePathname()
-  const { boardData, setActiveProjectId, addProject } = useBoard()
+  const { boardData, setActiveProjectId, addProject, saving } = useBoard()
   const [isProjectModalOpen, setIsProjectModalOpen] = React.useState(false)
   
   if (!boardData) return null
@@ -117,10 +117,10 @@ export function Sidebar({ className, onItemClick, ...props }: SidebarProps) {
       </div>
 
       <div className="border-t border-border p-4">
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+        <Link href="/account/profile" prefetch={false} onClick={event => { if (saving && !window.confirm("Leave with unsaved board changes?")) event.preventDefault() }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
           <Settings className="h-4 w-4" />
           Settings
-        </button>
+        </Link>
       </div>
 
       <SlideOver

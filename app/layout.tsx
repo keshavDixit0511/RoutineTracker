@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import "@fontsource-variable/inter";
 import "./globals.css";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { BoardProvider } from "@/context/BoardContext";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "RoutineTrack - Task Manager",
@@ -18,11 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" style={{ colorScheme: "dark" }}>
-      <body className={`${inter.className} antialiased`}>
-        <BoardProvider>
-          <AppLayout>{children}</AppLayout>
-        </BoardProvider>
-      </body>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }
