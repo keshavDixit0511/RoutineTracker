@@ -1,0 +1,134 @@
+import { PGlite } from "@electric-sql/pglite";
+import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { view } from "../lib/work/model";
+
+test("workspace roles, invitations, review, reassignment, stale writes and removal", async () => {
+  const db = new PGlite();
+  const [owner, manager, member, outside] = Array.from({ length: 4 }, () =>
+    crypto.randomUUID(),
+  );
+  const act = async (person: string) =>
+    db.exec("set test.uid='" + person + "'");
+  const load = async (space?: string) =>
+    view.parse(
+      (
+        await db.query<{ v: unknown }>("select public.work_view($1) v", [
+          space ?? null,
+        ])
+      ).rows[0].v,
+    );
+  let space = "";
+  const change = async (op: string, fields: object = {}) =>
+    (
+      await db.query<{ id: string }>("select public.work_change($1) id", [
+        JSON.stringify({ op, space: space || undefined, ...fields }),
+      ])
+    ).rows[0].id;
+  try {
+    await db.exec(`create role anon; create role authenticated;create schema auth;
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+ create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid')::uuid $$;
+ grant usage on schema auth to authenticated;`);
+    for (const file of ["20261228000100_accounts", "20261228000200_work"])
+      await db.exec(
+        readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
+      );
+    for (const id of [owner, manager, member, outside]) {
+      await db.query("insert into auth.users values($1,$2,now())", [
+        id,
+        id + "@example.com",
+      ]);
+      await db.query("insert into profiles values($1,'Test')", [id]);
+    }
+    await db.exec("set role authenticated");
+    await act(owner);
+    space = await change("create", { name: "Studio" });
+    const another = await change("create", { name: "Other" });
+    expect((await load(another)).spaces).toHaveLength(2);
+    for (const id of [manager, member, outside]) {
+      await act(owner);
+      await change("invite", { email: id + "@example.com" });
+      await act(id);
+      const offer = (await load()).offers[0];
+      await change(id === outside ? "decline" : "accept", { id: offer.id });
+      await expect(change("accept", { id: offer.id })).rejects.toThrow(
+        /expired/,
+      );
+    }
+    await act(owner);
+    await change("role", { id: manager, role: "Manager" });
+    await act(manager);
+    await expect(change("remove", { id: member })).rejects.toThrow(/Owner/);
+    await change("project", { name: "Launch" });
+    const project = (await load()).projects[0].id;
+    const fields = {
+      name: "Checkout",
+      assignee: member,
+      project,
+      priority: "High",
+    };
+    await change("task", fields);
+    await act(member);
+    const {
+      tasks: [task],
+      alerts,
+    } = await load();
+    const id = task.id;
+    expect(alerts[0].body).toBe("Assigned to you");
+    await expect(change("project", { name: "No" })).rejects.toThrow(/Manager/);
+    await expect(
+      change("editTask", { ...fields, id, version: 1 }),
+    ).rejects.toThrow(/unavailable/);
+    await change("step", { id, version: 1, name: "Inspect" });
+    await change("toggle", {
+      id,
+      version: 2,
+      step: (await load()).tasks[0].steps[0].id,
+    });
+    await change("comment", { id, body: "Ready" });
+    await change("move", { id, version: 3, status: "In Review" });
+    await expect(
+      change("move", { id, version: 4, status: "Done" }),
+    ).rejects.toThrow(/unavailable/);
+    await act(manager);
+    await expect(
+      change("move", { id, version: 3, status: "Done" }),
+    ).rejects.toThrow(/changed/);
+    await change("move", {
+      id,
+      version: 4,
+      status: "In Progress",
+      body: "Update copy",
+    });
+    await act(member);
+    await change("move", { id, version: 5, status: "In Review" });
+    await act(manager);
+    await change("move", { id, version: 6, status: "Done" });
+    expect((await load()).tasks[0].events).toHaveLength(8);
+    await change("editTask", { ...fields, id, assignee: manager, version: 7 });
+    await change("move", { id, version: 8, status: "Todo" });
+    await act(owner);
+    await change("remove", { id: manager });
+    expect((await load(space)).tasks[0]).toMatchObject({
+      status: "Backlog",
+      assignee: null,
+    });
+    await change("archive", { id: project, version: 1 });
+    await expect(change("comment", { id, body: "No" })).rejects.toThrow(
+      /unavailable/,
+    );
+    for (const id of [outside, manager]) {
+      await act(id);
+      expect((await load(space)).tasks).toHaveLength(0);
+      await expect(change("project", { name: "No" })).rejects.toThrow(
+        /unavailable/,
+      );
+      await expect(db.exec("select * from work.tasks")).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+  } finally {
+    await db.close();
+  }
+}, 60000);

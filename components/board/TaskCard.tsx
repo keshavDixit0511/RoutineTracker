@@ -1,21 +1,30 @@
-"use client"
+"use client";
 
-import { Avatar } from "@/components/ui/Avatar"
+import { Avatar } from "@/components/ui/Avatar";
 
-import * as React from "react"
-import { useSortable } from "@dnd-kit/sortable"
-import { CSS } from "@dnd-kit/utilities"
-import { Card, CardContent } from "@/components/ui/Card"
-import { Badge } from "@/components/ui/Badge"
-import { Task } from "@/types"
-import { Calendar, CheckSquare } from "lucide-react"
+import * as React from "react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Card, CardContent } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Task } from "@/types";
+import { Calendar, CheckSquare } from "lucide-react";
 
-interface TaskCardProps {
-  task: Task
-  onClick: (task: Task) => void
-}
+type TaskCardProps = {
+  disabled?: boolean;
+} & (
+  | { shared?: false; task: Task; onClick: (task: Task) => void }
+  | {
+      shared: true;
+      task: Omit<Task, "status"> & { status: Task["status"] | "Backlog" };
+      onClick: () => void;
+    }
+);
 
-export function TaskCard({ task, onClick }: TaskCardProps) {
+export function TaskCard(props: TaskCardProps) {
+  const { task, disabled } = props;
+  const open = () =>
+    props.shared ? props.onClick() : props.onClick(props.task);
   const {
     attributes,
     listeners,
@@ -23,12 +32,12 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: task.id, data: { type: "Task", task } })
+  } = useSortable({ disabled, id: task.id, data: { type: "Task", task } });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-  }
+  };
 
   if (isDragging) {
     return (
@@ -37,21 +46,27 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
         style={style}
         className="h-32 w-full rounded-lg border-2 border-primary border-dashed bg-primary/5 opacity-50"
       />
-    )
+    );
   }
 
   const getPriorityBadge = (priority: Task["priority"]) => {
     switch (priority) {
-      case "Urgent": return <Badge variant="gold">Urgent</Badge>
-      case "High": return <Badge variant="danger">High</Badge>
-      case "Medium": return <Badge variant="outline">Medium</Badge>
-      case "Low": return <Badge variant="secondary">Low</Badge>
-      default: return null
+      case "Urgent":
+        return <Badge variant="gold">Urgent</Badge>;
+      case "High":
+        return <Badge variant="danger">High</Badge>;
+      case "Medium":
+        return <Badge variant="outline">Medium</Badge>;
+      case "Low":
+        return <Badge variant="secondary">Low</Badge>;
+      default:
+        return null;
     }
-  }
+  };
 
-  const completedSubtasks = task.subTasks?.filter((t) => t.completed).length || 0
-  const totalSubtasks = task.subTasks?.length || 0
+  const completedSubtasks =
+    task.subTasks?.filter((t) => t.completed).length || 0;
+  const totalSubtasks = task.subTasks?.length || 0;
 
   return (
     <Card
@@ -59,14 +74,25 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
       style={style}
       {...attributes}
       {...listeners}
-      onClick={() => onClick(task)}
+      aria-disabled={props.shared ? undefined : attributes["aria-disabled"]}
+      onClick={open}
+      onKeyDown={
+        props.shared
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                open();
+              }
+            }
+          : (event) => listeners?.onKeyDown?.(event)
+      }
       className="group relative cursor-grab active:cursor-grabbing border-border/50 bg-surface/40 backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:border-primary/50 hover:shadow-xl hover:shadow-primary/10 active:scale-100"
     >
       <CardContent className="p-5 flex flex-col gap-4">
         {/* Task ID & Priority */}
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted/60">
-            {task.id}
+            {props.shared ? task.id.slice(0, 8) : task.id}
           </span>
           {getPriorityBadge(task.priority)}
         </div>
@@ -82,7 +108,9 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
             {totalSubtasks > 0 && (
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 <CheckSquare className="h-4 w-4 text-primary/70" />
-                <span className="text-foreground/80">{completedSubtasks}/{totalSubtasks}</span>
+                <span className="text-foreground/80">
+                  {completedSubtasks}/{totalSubtasks}
+                </span>
               </div>
             )}
             {task.dueDate && (
@@ -92,8 +120,13 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
               </div>
             )}
           </div>
-          
-          {task.assignee && (
+
+          {props.shared && (
+            <span className="max-w-24 truncate text-xs text-text-muted">
+              {task.assignee?.name ?? "Unassigned"}
+            </span>
+          )}
+          {!props.shared && task.assignee && (
             <div className="group/avatar relative h-7 w-7 ring-2 ring-background transition-transform hover:scale-110">
               <div className="h-full w-full overflow-hidden rounded-full border border-border/50 bg-surface shadow-sm">
                 <Avatar name={task.assignee.name} src={task.assignee.avatar} />
@@ -106,5 +139,5 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

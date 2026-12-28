@@ -31,11 +31,11 @@ export function Sidebar({ className, onItemClick, ...props }: SidebarProps) {
 
   const items = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
-    { icon: LayoutTemplate, label: "Board View", href: "/" },
+    { icon: LayoutTemplate, label: "Personal board", href: "/" },
     { icon: ListTodo, label: "My Tasks", href: "/tasks" },
     { icon: CalendarDays, label: "Daily Tasks", href: "/daily" },
     { icon: Timer, label: "Pomodoro Focus", href: "/pomodoro" },
-    { icon: Users, label: "Team", href: "/team" },
+    { icon: Users, label: "Workspaces", href: "/team" },
   ]
 
   return (
@@ -83,7 +83,7 @@ export function Sidebar({ className, onItemClick, ...props }: SidebarProps) {
         <div className="mt-8 px-4">
           <div className="mb-2 flex items-center justify-between px-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Projects
+              Personal projects
             </h3>
             <button 
               onClick={() => setIsProjectModalOpen(true)}

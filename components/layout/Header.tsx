@@ -1,38 +1,62 @@
-"use client"
+"use client";
 
-import { Avatar } from "@/components/ui/Avatar"
+import { Avatar } from "@/components/ui/Avatar";
 
-import * as React from "react"
-import { usePathname } from "next/navigation"
-import { Search, Bell, Menu } from "lucide-react"
-import { useBoard } from "@/context/BoardContext"
-import Link from "next/link"
+import * as React from "react";
+import { usePathname } from "next/navigation";
+import { Bell, Menu } from "lucide-react";
+import { useBoard } from "@/context/BoardContext";
+import Link from "next/link";
 
 interface HeaderProps {
-  onMenuClick?: () => void
+  onMenuClick?: () => void;
 }
 
 export function Header({ onMenuClick }: HeaderProps) {
-  const pathname = usePathname()
-  const { boardData, name, saving } = useBoard()
-  
+  const pathname = usePathname();
+  const { boardData, name, saving } = useBoard();
+
+  const [count, setCount] = React.useState(0);
+  React.useEffect(() => {
+    const update = () => {
+      if (!document.hidden)
+        void fetch("/api/work?unread=1", { cache: "no-store" })
+          .then((r) => r.json())
+          .then((n) => {
+            if (typeof n === "number") setCount(n);
+          })
+          .catch(() => {});
+    };
+    const receive = (event: Event) => {
+      if (event instanceof CustomEvent) setCount(event.detail);
+    };
+    update();
+    const timer = setInterval(update, 20000);
+    window.addEventListener("work-inbox", receive);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("work-inbox", receive);
+    };
+  }, []);
   const getPageTitle = () => {
-    if (pathname === "/dashboard") return "Dashboard"
-    if (pathname === "/tasks") return "My Tasks"
-    if (pathname === "/team") return "Team"
-    
+    if (pathname === "/dashboard") return "Dashboard";
+    if (pathname === "/tasks") return "My Tasks";
+    if (pathname === "/team") return "Workspaces";
+
     if (pathname === "/" && boardData) {
-      const activeProject = boardData.projects?.find(p => p.id === boardData.activeProjectId)
-      return `Board View${activeProject ? ` • ${activeProject.name}` : ""}`
+      const activeProject = boardData.projects?.find(
+        (p) => p.id === boardData.activeProjectId,
+      );
+      return `Board View${activeProject ? ` • ${activeProject.name}` : ""}`;
     }
-    
-    return "RoutineTrack"
-  }
+
+    return "RoutineTrack";
+  };
 
   return (
     <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 md:px-6">
       <div className="flex items-center gap-3 md:gap-4">
-        <button 
+        <button
           onClick={onMenuClick}
           className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-hover/50 text-text-muted transition-colors hover:bg-primary/10 hover:text-primary xl:hidden"
         >
@@ -44,26 +68,32 @@ export function Header({ onMenuClick }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-2 md:gap-4">
-        <div className="relative hidden sm:block">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            placeholder="Search tasks..."
-            className="h-9 w-40 lg:w-64 rounded-xl border border-border bg-background pl-9 pr-4 text-sm text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all"
-          />
-        </div>
-
-        <button className="sm:hidden p-2 text-text-muted hover:text-foreground">
-          <Search className="h-5 w-5" />
-        </button>
-
-        <button className="relative rounded-full p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground">
+        <Link
+          href="/team?inbox=1"
+          aria-label="Workspace inbox"
+          className="relative rounded-full p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+        >
           <Bell className="h-5 w-5" />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold" />
-        </button>
+          {count > 0 && (
+            <span className="absolute -right-1 -top-1 rounded-full bg-gold px-1.5 text-xs font-medium text-background">
+              {count}
+            </span>
+          )}
+        </Link>
 
-        <Link href="/account/profile" prefetch={false} onClick={event => { if (saving && !window.confirm("Leave with unsaved board changes?")) event.preventDefault() }} aria-label="Your profile" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full font-semibold text-primary"><Avatar name={name} /></Link>
+        <Link
+          href="/account/profile"
+          prefetch={false}
+          onClick={(event) => {
+            if (saving && !window.confirm("Leave with unsaved board changes?"))
+              event.preventDefault();
+          }}
+          aria-label="Your profile"
+          className="grid h-9 w-9 place-items-center overflow-hidden rounded-full font-semibold text-primary"
+        >
+          <Avatar name={name} />
+        </Link>
       </div>
     </header>
-  )
+  );
 }

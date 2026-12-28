@@ -103,3 +103,18 @@ body {
 form label:has(.account-input) {
   display: block;
 }
+
+.work :is(input:not([type=checkbox]), select, textarea) {
+  @apply block min-h-9 w-full min-w-0 max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary;
+}
+.work label {
+  @apply block space-y-1 text-xs font-medium text-text-muted;
+}
+.work label :is(input,select,textarea) {
+  @apply mt-2;
+}
+.work select {
+  @apply max-w-64 cursor-pointer;
+}
+.work button { @apply cursor-pointer; }
+.work button:disabled { @apply cursor-wait; }
