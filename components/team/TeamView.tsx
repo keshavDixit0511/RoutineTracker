@@ -1,5 +1,7 @@
 "use client"
 
+import { Avatar } from "@/components/ui/Avatar"
+
 import * as React from "react"
 import { useBoard } from "@/context/BoardContext"
 import { Card, CardContent } from "@/components/ui/Card"
@@ -54,11 +56,7 @@ export function TeamView() {
                     <div className="relative w-full sm:w-40 md:w-48 bg-surface-hover/30 p-4 md:p-6 flex flex-col items-center justify-center gap-3 md:gap-4 border-b sm:border-b-0 sm:border-r border-border/50">
                       <div className="relative">
                         <div className="h-20 w-20 md:h-24 md:w-24 rounded-2xl overflow-hidden border-2 border-primary/20 group-hover:border-primary/50 transition-colors shadow-2xl">
-                          <img 
-                            src={member.avatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${member.name}`} 
-                            alt={member.name} 
-                            className="h-full w-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700 scale-110 group-hover:scale-100"
-                          />
+                          <Avatar name={member.name} src={member.avatar} />
                         </div>
                         <div className="absolute -bottom-1 -right-1 md:-bottom-2 md:-right-2 h-5 w-5 md:h-6 md:w-6 rounded-full bg-success border-4 border-surface flex items-center justify-center" title="Available" />
                       </div>

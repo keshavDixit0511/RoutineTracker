@@ -1,10 +1,12 @@
 "use client"
 
+import { Avatar } from "@/components/ui/Avatar"
+
 import * as React from "react"
 import { Task } from "@/types"
 import { Badge } from "@/components/ui/Badge"
 import { Button } from "@/components/ui/Button"
-import { Clock, Trash2, User, X } from "lucide-react"
+import { Clock, Trash2, User } from "lucide-react"
 import { useBoard } from "@/context/BoardContext"
 import { TaskForm } from "./TaskForm"
 import { SubTaskManager } from "./SubTaskManager"
@@ -82,7 +84,7 @@ export function TaskDetailPanel({ task, onClose }: TaskDetailPanelProps) {
             {task.assignee ? (
               <>
                 <div className="h-6 w-6 overflow-hidden rounded-full bg-primary/20">
-                   <img src={task.assignee.avatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${task.assignee.name}`} alt="" className="h-full w-full object-cover"/>
+                   <Avatar name={task.assignee.name} src={task.assignee.avatar} />
                 </div>
                 <span className="text-sm font-medium text-foreground">{task.assignee.name}</span>
               </>
