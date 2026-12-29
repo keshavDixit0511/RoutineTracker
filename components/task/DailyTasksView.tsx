@@ -1,173 +1,366 @@
-"use client"
-
-import * as React from "react"
-import { useBoard } from "@/context/BoardContext"
-import { Badge } from "@/components/ui/Badge"
-import { CheckCircle2, Plus, Info } from "lucide-react"
-import { motion, AnimatePresence } from "framer-motion"
-import { cn } from "@/lib/utils"
-import { format, addDays, startOfDay, isBefore, isAfter, isSameDay } from "date-fns"
-import { HabitRoutineSection } from "./HabitRoutineSection"
+"use client";
+import { useState } from "react";
+import { format, parseISO } from "date-fns";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  Clock3,
+  ListChecks,
+  NotebookPen,
+  LockKeyhole,
+} from "lucide-react";
+import { useBoard } from "@/context/BoardContext";
+import { cn } from "@/lib/utils";
+import { HabitRoutineSection } from "./HabitRoutineSection";
+import { QuickAdd, PlanForm, Review } from "@/components/planner/PlannerForms";
+import { Timeline } from "@/components/planner/Timeline";
+import { useDay } from "@/components/planner/useDay";
+import { SlideOver } from "@/components/ui/SlideOver";
+import { Button } from "@/components/ui/Button";
+import {
+  entries,
+  shift,
+  onDay,
+  schedule,
+  dayKey,
+  type Entry,
+} from "@/lib/planner/day";
+import type { Block } from "@/types";
 
 export function DailyTasksView() {
-  const { boardData, addDailyTask, toggleDailyTask } = useBoard()
-  const [selectedDate, setSelectedDate] = React.useState(startOfDay(new Date()))
-  const [newTaskTitle, setNewTaskTitle] = React.useState("")
-  
-  if (!boardData) return null
-
-  const { tasks } = boardData
-  const dateStr = format(selectedDate, "yyyy-MM-dd")
-  const dailyTasks = Object.values(tasks).filter(t => t.dailyDate === dateStr)
-  
-  const isPast = isBefore(selectedDate, startOfDay(new Date()))
-  const isTooFarFuture = isAfter(selectedDate, addDays(startOfDay(new Date()), 30))
-  const canAddTask = !isPast && !isTooFarFuture
-
-  const handleAddTask = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newTaskTitle.trim() || !canAddTask) return
-    
-    addDailyTask({
-      title: newTaskTitle,
-      priority: "Medium",
-    }, dateStr)
-    setNewTaskTitle("")
+  const { boardData: board, setBoardData } = useBoard();
+  const { work, failed, today } = useDay();
+  const [chosen, choose] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [blocking, setBlocking] = useState(false);
+  const [panel, show] = useState("");
+  const [message, say] = useState("");
+  const [search, setSearch] = useState("");
+  if (!today)
+    return <div className="p-8 text-text-muted">Loading your day…</div>;
+  const day = chosen || today;
+  const date = parseISO(day);
+  const all = entries(board, work, day);
+  const matches = (t: Entry) =>
+    filter === "All" || (filter === "Work" ? !!t.work : !t.work);
+  const time = (t: Entry) =>
+    t.block?.date === day && t.block.time ? t.block.time : "99";
+  const byDay = all.filter((t) => onDay(t, day, today));
+  const items = byDay
+    .filter(matches)
+    .sort(
+      (a, b) =>
+        time(a).localeCompare(time(b)) ||
+        Number(!!b.block?.pinned) - Number(!!a.block?.pinned),
+    );
+  const pool = all.filter(
+    (t) =>
+      !t.done &&
+      !t.series &&
+      !t.appointment &&
+      t.block?.date !== day &&
+      matches(t),
+  );
+  const selected = all.find((t) => t.key === panel);
+  const planned = byDay.filter((t) => t.block?.date === day);
+  const done = items.filter((t) => t.done).length;
+  const focus = Math.round(
+    board.focusSessions
+      .filter(
+        (s) =>
+          s.type === "focus" &&
+          (filter === "All" || !s.itemKey?.startsWith("work:")) &&
+          (s.localDay ?? dayKey(new Date(s.date))) === day,
+      )
+      .reduce((n, s) => n + s.duration, 0),
+  );
+  function move(t: Entry, block: Block) {
+    const next = {
+      ...block,
+      pinned: block.date === t.block?.date ? t.block?.pinned : false,
+    };
+    setBoardData((b) => schedule(b, t, next));
   }
-
-  const dates = Array.from({ length: 45 }).map((_, i) => addDays(startOfDay(new Date()), i - 7))
-
-  const getDateStatus = (date: Date) => {
-    const dStr = format(date, "yyyy-MM-dd")
-    const tasksForDate = Object.values(tasks).filter(t => t.dailyDate === dStr)
-    if (tasksForDate.length === 0) return "none"
-    const allDone = tasksForDate.every(t => t.status === "Done")
-    return allDone ? "completed" : "pending"
+  function pin(t: Entry) {
+    const pinned = t.block?.date === day && t.block.pinned;
+    if (!pinned && planned.filter((e) => e.block?.pinned).length >= 3)
+      return say(
+        "You can star up to three priorities per day. Unstar one to switch.",
+      );
+    say("");
+    setBoardData((b) =>
+      schedule(b, t, { minutes: 30, ...t.block, date: day, pinned: !pinned }),
+    );
   }
-
+  function switchDate(value: string) {
+    if (!value || value.length !== 10) return;
+    choose(value === today ? "" : value);
+    say("");
+  }
   return (
-    <div className="p-4 md:p-10 flex flex-col gap-6 md:gap-8 w-full max-w-7xl mx-auto h-full overflow-hidden">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
-        <div className="space-y-1 md:space-y-2">
-          <h2 className="text-2xl md:text-4xl font-black text-foreground tracking-tighter uppercase italic">
-            Daily <span className="text-primary not-italic tracking-normal">Routine</span>
-          </h2>
-          <p className="text-xs md:text-sm text-text-muted font-medium">Manage your time with surgical precision.</p>
+    <div className="h-full overflow-y-auto custom-scrollbar">
+      <div className="mx-auto max-w-[1390px] space-y-5 px-4 py-5 text-sm md:px-8 md:py-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              {format(date, "EEEE, MMMM d")}
+            </h2>
+            <p className="mt-2 text-xs text-text-muted">
+              {done} of {items.length} complete ·{" "}
+              {planned.filter((e) => matches(e) && e.block?.pinned).length}/3
+              priorities
+              {filter !== "Work" && <> · {focus} min focused</>}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => switchDate(today)}>
+              Today
+            </Button>
+            <label className="relative grid size-9 place-items-center rounded-md border border-border">
+              <CalendarDays size={16} />
+              <input
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                type="date"
+                aria-label="Choose day"
+                value={day}
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                onChange={(e) => switchDate(e.target.value)}
+              />
+            </label>
+            {filter !== "Work" && (
+              <Button variant="secondary" onClick={() => show("review")}>
+                <NotebookPen size={15} className="mr-2" />
+                Review day
+              </Button>
+            )}
+          </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <Badge variant={isPast || isTooFarFuture ? "secondary" : "gold"}>
-            {dailyTasks.length} Tasks
-          </Badge>
-        </div>
-      </div>
-
-      {/* Date Navigation Strip */}
-      <div className="flex items-center gap-3 md:gap-4 overflow-x-auto pb-4 custom-scrollbar no-scrollbar">
-        {dates.map((date) => {
-          const status = getDateStatus(date)
-          const isSelected = isSameDay(date, selectedDate)
-          return (
-            <button
-              key={date.toISOString()}
-              onClick={() => setSelectedDate(date)}
-              className={cn(
-                "flex flex-col items-center min-w-[60px] md:min-w-[70px] p-2 md:p-3 rounded-xl md:rounded-2xl border transition-all duration-300",
-                isSelected 
-                  ? "bg-primary border-primary text-background shadow-lg shadow-primary/20 scale-105" 
-                  : "bg-surface/30 border-border/50 text-text-muted hover:border-primary/30",
-                status === "completed" && !isSelected && "border-success/50",
-                status === "pending" && !isSelected && "border-error/50"
-              )}
-            >
-              <span className="text-[8px] md:text-[10px] font-black uppercase tracking-widest mb-0.5 md:mb-1 opacity-70">
-                {format(date, "EEE")}
-              </span>
-              <span className="text-lg md:text-xl font-black tracking-tighter">
-                {format(date, "d")}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-8 md:space-y-10">
-        <div className="flex flex-col gap-4 md:gap-6">
-           <div className="flex items-center justify-between">
-             <h3 className="font-bold text-lg md:text-xl">{format(selectedDate, "MMMM d, yyyy")}</h3>
-             <p className="text-[10px] md:text-xs text-text-muted font-medium uppercase tracking-wider">
-               {isPast ? "Archive" : isTooFarFuture ? "Future" : "Active"}
-             </p>
-           </div>
-
-           {canAddTask ? (
-             <form onSubmit={handleAddTask} className="relative group">
-                <Plus className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted group-focus-within:text-primary transition-colors" />
-                <input 
-                  type="text"
-                  placeholder="Add a precision task..."
-                  value={newTaskTitle}
-                  onChange={(e) => setNewTaskTitle(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3 md:py-4 bg-surface/30 border border-border/50 rounded-xl md:rounded-2xl text-sm md:text-base text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-text-disabled"
-                />
-             </form>
-           ) : (
-             <div className="p-3 md:p-4 rounded-xl md:rounded-2xl bg-info/5 border border-info/20 flex items-center gap-3 text-info">
-               <Info className="h-4 w-4 md:h-5 md:w-5 shrink-0" />
-               <p className="text-xs md:text-sm font-medium">
-                 {isPast ? "This date is in the past. Tasks are read-only." : "Limited to next 30 days."}
-               </p>
-             </div>
-           )}
-
-           <div className="space-y-2 md:space-y-3">
-              <AnimatePresence mode="popLayout">
-                {dailyTasks.length > 0 ? (
-                  dailyTasks.map((task) => (
-                    <motion.div
-                      key={task.id}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 20 }}
-                      className={cn(
-                        "group flex items-center justify-between p-3 md:p-4 rounded-xl md:rounded-2xl border transition-all duration-300 bg-surface/20",
-                        task.status === "Done" ? "border-success/20 opacity-60" : "border-border/50 hover:border-primary/30"
-                      )}
-                    >
-                      <div className="flex items-center gap-3 md:gap-4">
-                        <button
-                          onClick={() => toggleDailyTask(task.id)}
-                          className={cn(
-                            "h-5 w-5 md:h-6 md:w-6 rounded-full border-2 flex items-center justify-center transition-all",
-                            task.status === "Done" ? "bg-success border-success text-background" : "border-border hover:border-primary"
-                          )}
-                        >
-                          {task.status === "Done" && <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4" />}
-                        </button>
-                        <span className={cn(
-                          "font-bold text-sm md:text-[15px] transition-all",
-                          task.status === "Done" ? "text-text-disabled line-through" : "text-foreground"
-                        )}>
-                          {task.title}
-                        </span>
-                      </div>
-                      <div className="hidden sm:block opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Badge variant="outline">{task.id}</Badge>
-                      </div>
-                    </motion.div>
-                  ))
-                ) : (
-                  <div className="py-8 md:py-10 text-center opacity-40 italic text-sm">
-                    <p>No tasks assigned to this cycle.</p>
-                  </div>
+        <div className="flex items-center gap-1 rounded-2xl border border-border bg-surface p-1.5 sm:p-2">
+          <button
+            className="p-0.5 sm:p-2"
+            aria-label="Previous week"
+            onClick={() => switchDate(shift(day, -7))}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          {Array.from({ length: 7 }, (_, i) => {
+            const key = shift(day, i - ((date.getDay() + 6) % 7));
+            const d = parseISO(key);
+            return (
+              <button
+                key={key}
+                aria-label={format(d, "MMMM d, yyyy")}
+                aria-pressed={key === day}
+                onClick={() => switchDate(key)}
+                className={cn(
+                  "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2",
+                  day === key
+                    ? "bg-primary text-background"
+                    : key === today
+                      ? "bg-gold-bg text-primary"
+                      : "text-text-muted hover:bg-surface-hover",
                 )}
-              </AnimatePresence>
-           </div>
+              >
+                <span className="text-[10px] font-medium uppercase sm:tracking-wider">
+                  {format(d, "EEE")}
+                </span>
+                <span className="text-base font-semibold sm:text-lg">
+                  {d.getDate()}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            className="p-0.5 sm:p-2"
+            aria-label="Next week"
+            onClick={() => switchDate(shift(day, 7))}
+          >
+            <ChevronRight size={16} />
+          </button>
         </div>
-
-        <HabitRoutineSection selectedDate={selectedDate} />
+        {failed && (
+          <p role="alert" className="text-orange-300">
+            Assignments unavailable. Personal activities are still available.
+          </p>
+        )}
+        <div
+          className={cn(
+            "grid items-start gap-6",
+            filter !== "Work" && "lg:grid-cols-[minmax(0,1fr)_310px]",
+          )}
+        >
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex rounded-xl border border-border bg-surface p-1">
+                {["All", "Work", "Personal"].map((option) => (
+                  <button
+                    key={option}
+                    aria-pressed={filter === option}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-xs font-medium",
+                      filter === option
+                        ? "bg-gold-bg text-primary"
+                        : "text-text-muted",
+                    )}
+                    onClick={() => {
+                      setFilter(option);
+                      say("");
+                    }}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="flex items-center gap-1.5 text-xs text-text-muted hover:text-primary"
+                onClick={() => setBlocking(!blocking)}
+              >
+                {blocking ? <ListChecks size={16} /> : <Clock3 size={16} />}
+                {blocking ? "Agenda" : "Time blocks"}
+              </button>
+            </div>
+            {filter !== "Work" && (
+              <QuickAdd key={day} day={day} created={() => say("")} />
+            )}
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold tracking-tight">
+                {blocking ? "Timeline" : "Agenda"}{" "}
+                <span className="text-sm text-text-muted">{items.length}</span>
+              </h2>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearch("");
+                  show("pool");
+                }}
+              >
+                Plan tasks ({pool.length})
+              </Button>
+            </div>
+            {message && (
+              <p role="status" className="text-primary">
+                {message}
+              </p>
+            )}
+            {items.length || blocking ? (
+              <Timeline
+                items={items}
+                day={day}
+                today={today}
+                blocking={blocking}
+                pin={pin}
+                edit={(t) => show(t.key)}
+                drop={(t, time) => {
+                  if (time === "Anytime" && t.appointment)
+                    return say("Appointments need a start time.");
+                  move(t, {
+                    minutes: t.block?.minutes ?? 30,
+                    time: time === "Anytime" ? undefined : time,
+                    date: day,
+                  });
+                }}
+              />
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center">
+                <CalendarDays size={26} className="mx-auto mb-3 text-primary" />
+                <p className="font-medium">Nothing scheduled</p>
+                <p className="mt-2 text-xs text-text-muted">
+                  Use Plan tasks to bring in{" "}
+                  {filter === "Personal"
+                    ? "personal tasks"
+                    : filter === "Work"
+                      ? "your assignments"
+                      : "existing tasks and assignments"}
+                  .
+                </p>
+              </div>
+            )}
+            {filter !== "Work" && board.reviews?.[day] && (
+              <div className="rounded-xl border border-border p-4">
+                <h3 className="mb-2 flex items-center gap-2 font-medium">
+                  <LockKeyhole size={14} />
+                  Private reflection
+                </h3>
+                <p className="whitespace-pre-wrap break-words text-text-muted">
+                  {board.reviews[day]}
+                </p>
+              </div>
+            )}
+          </div>
+          {filter !== "Work" && (
+            <HabitRoutineSection date={day} today={today} />
+          )}
+        </div>
       </div>
+      <SlideOver
+        isOpen={!!panel}
+        onClose={() => show("")}
+        title={
+          panel === "review"
+            ? "Daily review"
+            : panel === "pool"
+              ? "Plan tasks"
+              : "Private schedule"
+        }
+      >
+        {panel === "review" ? (
+          <Review
+            day={day}
+            items={items.filter((t) => !t.block || t.block.date <= day)}
+            close={() => show("")}
+            move={(t, date) =>
+              move(t, { ...t.block, minutes: t.block?.minutes ?? 30, date })
+            }
+          />
+        ) : panel === "pool" ? (
+          <div className="space-y-4">
+            <p className="text-sm text-text-muted">
+              Choose a task to schedule privately. Moving your time block leaves
+              team deadlines unchanged.
+            </p>
+            <input
+              type="search"
+              placeholder="Find a task"
+              className="account-input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {!pool.length && <p>No other open tasks in this view.</p>}
+            {pool
+              .filter((t) =>
+                t.title.toLowerCase().includes(search.toLowerCase()),
+              )
+              .map((t) => (
+                <button
+                  key={t.key}
+                  className="block w-full rounded-xl border border-border p-4 text-left hover:border-primary"
+                  onClick={() => show(t.key)}
+                >
+                  <span className="block break-words font-medium">
+                    {t.title}
+                  </span>
+                  <span className="text-xs text-text-muted">
+                    {t.work
+                      ? t.work.workspace + " / " + t.work.projectName
+                      : (t.project ?? "Personal")}
+                    {t.due ? " · Due " + t.due : ""}
+                    {t.block ? " · Planned " + t.block.date : ""}
+                  </span>
+                </button>
+              ))}
+          </div>
+        ) : selected ? (
+          <PlanForm
+            key={selected.key}
+            entry={selected}
+            day={day}
+            save={(block) => move(selected, block)}
+            close={() => show("")}
+          />
+        ) : null}
+      </SlideOver>
     </div>
-  )
+  );
 }

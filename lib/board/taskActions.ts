@@ -172,11 +172,14 @@ export function taskActions(
 
       const newTasks = { ...prev.tasks };
       delete newTasks[taskId];
+      const blocks = { ...prev.blocks };
+      delete blocks["personal:" + taskId];
 
       const col = prev.columns[task.status];
       return {
         ...prev,
         tasks: newTasks,
+        blocks,
         columns: {
           ...prev.columns,
           [task.status]: {

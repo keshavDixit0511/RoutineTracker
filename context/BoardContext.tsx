@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { BoardData, Status, Task, Project, FocusSession, Habit } from "@/types";
+import { BoardData, Status, Task, Project } from "@/types";
 
 import { taskActions } from "@/lib/board/taskActions";
-import { activityActions } from "@/lib/board/activityActions";
+
 import { usePrivateBoard } from "./usePrivateBoard";
 interface BoardContextProps {
+  owner: string;
   saving: boolean;
   name: string;
   boardData: BoardData;
@@ -22,21 +23,6 @@ interface BoardContextProps {
   deleteTask: (taskId: string) => void;
   setActiveProjectId: (projectId: string) => void;
   addProject: (project: Omit<Project, "id">) => void;
-  addHabit: (
-    habit: Omit<
-      Habit,
-      "id" | "completedDates" | "streak" | "longestStreak" | "createdAt"
-    >,
-  ) => void;
-  addDailyTask: (
-    task: Omit<Task, "id" | "status" | "projectId">,
-    date: string,
-  ) => void;
-  toggleDailyTask: (taskId: string) => void;
-  toggleHabit: (habitId: string, date: string) => void;
-  toggleRoutineTask: (type: "morning" | "night", taskId: string) => void;
-  addRoutineTask: (type: "morning" | "night", title: string) => void;
-  addFocusSession: (session: Omit<FocusSession, "id" | "date">) => void;
 }
 
 const BoardContext = React.createContext<BoardContextProps | undefined>(
@@ -112,7 +98,7 @@ export function BoardProvider({
         name,
         saving: dirty,
         ...taskActions(setBoardData, boardData),
-        ...activityActions(setBoardData),
+        owner,
       }}
     >
       {failure ? (

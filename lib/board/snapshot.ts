@@ -12,6 +12,7 @@ const task = z.object({
   status,
   priority,
   projectId: text,
+  appointment: z.boolean().optional(),
   dailyDate: text.optional(),
   dueDate: text.optional(),
   completedAt: text.optional(),
@@ -25,10 +26,53 @@ const task = z.object({
 const routine = z.object({
   id: text,
   type: z.enum(["morning", "night"]),
-  tasks: z.array(item),
+  tasks: z.array(
+    item.extend({
+      completedDates: z.array(z.iso.date()).optional(),
+      starts: z.iso.date().optional(),
+      archivedOn: z.iso.date().optional(),
+    }),
+  ),
 });
 
 export const boardSchema: z.ZodType<BoardData> = z.object({
+  blocks: z
+    .record(
+      text,
+      z.object({
+        date: z.iso.date(),
+        time: z.iso.time({ precision: -1 }).optional(),
+        minutes: z.int().min(1).max(1440),
+        pinned: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  series: z
+    .array(
+      z.object({
+        id: text,
+        title: text,
+        starts: z.iso.date(),
+        until: z.iso.date().optional(),
+        frequency: z.enum(["Daily", "Weekdays", "Weekly"]),
+        time: z.iso.time({ precision: -1 }).optional(),
+        minutes: z.int().min(1).max(1440),
+        appointment: z.boolean(),
+        completedDates: z.array(z.iso.date()),
+      }),
+    )
+    .optional(),
+  reviews: z.record(z.iso.date(), text.max(2000)).optional(),
+  timer: z
+    .object({
+      id: text,
+      type: z.enum(["focus", "break"]),
+      seconds: z.int().positive(),
+      remaining: z.number().nonnegative(),
+      end: z.number().optional(),
+      itemKey: text.optional(),
+    })
+    .optional(),
   tasks: z.record(text, task),
   columns: z.record(
     status,
@@ -65,6 +109,7 @@ export const boardSchema: z.ZodType<BoardData> = z.object({
       completedDates: z.array(text),
       streak: z.number(),
       longestStreak: z.number(),
+      archivedOn: z.iso.date().optional(),
       createdAt: text,
     }),
   ),
@@ -72,6 +117,8 @@ export const boardSchema: z.ZodType<BoardData> = z.object({
   focusSessions: z.array(
     z.object({
       id: text,
+      localDay: z.iso.date().optional(),
+      itemKey: text.optional(),
       duration: z.number(),
       date: text,
       type: z.enum(["focus", "break"]),

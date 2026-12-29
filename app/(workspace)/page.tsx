@@ -1,9 +1,9 @@
-import { KanbanBoard } from "@/components/board/KanbanBoard";
+import { DailyTasksView } from "@/components/task/DailyTasksView";
 
-export default function Home() {
+export default function DailyTasksPage() {
   return (
-    <div className="h-full w-full bg-background">
-      <KanbanBoard />
+    <div className="h-full w-full bg-background overflow-hidden">
+      <DailyTasksView />
     </div>
   );
 }

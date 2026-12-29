@@ -1,31 +1,31 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Sidebar } from "./Sidebar"
-import { Header } from "./Header"
-import { SlideOver } from "@/components/ui/SlideOver"
+import * as React from "react";
+import { Sidebar } from "./Sidebar";
+import { Header } from "./Header";
+import { SlideOver } from "@/components/ui/SlideOver";
 
 interface AppLayoutProps {
-  children: React.ReactNode
+  children: React.ReactNode;
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
+    <div className="flex h-dvh w-full overflow-hidden bg-background">
       {/* Desktop Sidebar */}
       <Sidebar className="hidden xl:flex" />
 
       {/* Mobile Sidebar (Drawer) */}
-      <SlideOver 
-        isOpen={isMobileSidebarOpen} 
+      <SlideOver
+        isOpen={isMobileSidebarOpen}
         onClose={() => setIsMobileSidebarOpen(false)}
         title="Menu"
       >
-        <Sidebar 
-          className="w-full border-r-0" 
-          onItemClick={() => setIsMobileSidebarOpen(false)} 
+        <Sidebar
+          className="w-full border-r-0"
+          onItemClick={() => setIsMobileSidebarOpen(false)}
         />
       </SlideOver>
 
@@ -36,5 +36,5 @@ export function AppLayout({ children }: AppLayoutProps) {
         </main>
       </div>
     </div>
-  )
+  );
 }

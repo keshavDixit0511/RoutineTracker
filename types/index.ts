@@ -2,11 +2,11 @@ export type Priority = "Low" | "Medium" | "High" | "Urgent";
 export type Status = "Todo" | "In Progress" | "In Review" | "Done";
 
 export interface SubTask {
-  id: string
-  title: string
-  completed: boolean
-  dueDate?: string
-  priority?: Priority
+  id: string;
+  title: string;
+  completed: boolean;
+  dueDate?: string;
+  priority?: Priority;
 }
 
 export interface Project {
@@ -24,6 +24,7 @@ export interface Task {
   priority: Priority;
   projectId: string;
   dailyDate?: string;
+  appointment?: boolean;
   assignee?: {
     name: string;
     avatar?: string;
@@ -49,38 +50,76 @@ export interface TeamMember {
 }
 
 export interface Habit {
-  id: string
-  title: string
-  description?: string
-  icon?: string
-  color: string
-  frequency: "daily" | "weekly"
-  completedDates: string[] // ISO dates (YYYY-MM-DD)
-  streak: number
-  longestStreak: number
-  createdAt: string
+  id: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  color: string;
+  frequency: "daily" | "weekly";
+  completedDates: string[]; // ISO dates (YYYY-MM-DD)
+  streak: number;
+  longestStreak: number;
+  archivedOn?: string;
+  createdAt: string;
 }
 
 export interface RoutineTask {
-  id: string
-  title: string
-  completed: boolean
+  completedDates?: string[];
+  starts?: string;
+  archivedOn?: string;
+  id: string;
+  title: string;
+  completed: boolean;
 }
 
 export interface Routine {
-  id: string
-  type: "morning" | "night"
-  tasks: RoutineTask[]
+  id: string;
+  type: "morning" | "night";
+  tasks: RoutineTask[];
 }
 
 export interface FocusSession {
-  id: string
-  duration: number // minutes
-  date: string
-  type: "focus" | "break"
+  itemKey?: string;
+  localDay?: string;
+  id: string;
+  duration: number; // minutes
+  date: string;
+  type: "focus" | "break";
+}
+
+export interface Block {
+  date: string;
+  time?: string;
+  minutes: number;
+  pinned?: boolean;
+}
+
+export interface Series {
+  id: string;
+  title: string;
+  starts: string;
+  until?: string;
+  frequency: "Daily" | "Weekdays" | "Weekly";
+  time?: string;
+  minutes: number;
+  appointment: boolean;
+  completedDates: string[];
+}
+
+export interface Timer {
+  id: string;
+  type: "focus" | "break";
+  seconds: number;
+  remaining: number;
+  end?: number;
+  itemKey?: string;
 }
 
 export interface BoardData {
+  blocks?: Record<string, Block>;
+  series?: Series[];
+  reviews?: Record<string, string>;
+  timer?: Timer;
   tasks: Record<string, Task>;
   columns: Record<Status, Column>;
   columnOrder: Status[];
