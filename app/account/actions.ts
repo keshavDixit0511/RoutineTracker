@@ -85,3 +85,21 @@ export async function submit(mode: string, form: FormData) {
   revalidatePath("/", "layout");
   redirect("/");
 }
+
+export async function closeAccount(form: FormData) {
+  const { db } = await authenticated(true);
+  const successors = Object.fromEntries(
+    [...form]
+      .filter(([key]) => key.startsWith("owner-"))
+      .map(([key, value]) => [key.slice(6), value]),
+  );
+  const { error } = await db.rpc("close_account", {
+    confirmation: form.get("confirmation"),
+    successors,
+    remove_solo: form.has("solo"),
+  });
+  if (error) notice("delete", "failed");
+  await db.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  notice("login", "deleted");
+}

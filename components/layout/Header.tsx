@@ -4,7 +4,7 @@ import { Avatar } from "@/components/ui/Avatar";
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { Bell, Menu } from "lucide-react";
+import { Bell, Menu, Sun, Moon } from "lucide-react";
 import { FocusClock } from "@/components/pomodoro/FocusClock";
 import { useBoard } from "@/context/BoardContext";
 import Link from "next/link";
@@ -58,8 +58,10 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   return (
     <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 md:px-6">
-      <div className="flex items-center gap-3 md:gap-4">
+      <div className="flex min-w-0 items-center gap-2 md:gap-4">
         <button
+          aria-label="Open menu"
+          aria-haspopup="dialog"
           onClick={onMenuClick}
           className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-hover/50 text-text-muted transition-colors hover:bg-primary/10 hover:text-primary xl:hidden"
         >
@@ -70,8 +72,22 @@ export function Header({ onMenuClick }: HeaderProps) {
         </h1>
       </div>
 
-      <div className="flex items-center gap-2 md:gap-4">
+      <div className="flex shrink-0 items-center gap-0 md:gap-4">
         <FocusClock />
+        <button
+          aria-label="Toggle color theme"
+          className="p-2 text-text-muted hover:text-primary"
+          onClick={() => {
+            const root = document.documentElement;
+            const theme = root.dataset.theme === "light" ? "dark" : "light";
+            root.dataset.theme = theme;
+            document.cookie =
+              "theme=" + theme + "; Path=/; Max-Age=31536000; SameSite=Lax";
+          }}
+        >
+          <Sun size={19} className="[[data-theme=light]_&]:hidden" />
+          <Moon size={19} className="hidden [[data-theme=light]_&]:block" />
+        </button>
         <Link
           href="/team?inbox=1"
           aria-label="Workspace inbox"

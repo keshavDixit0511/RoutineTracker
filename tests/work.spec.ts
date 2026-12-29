@@ -161,3 +161,32 @@ test("dragging a shared card persists its status across reloads", async ({
   await page.reload();
   await expect(lane.getByText("Draft brief")).toBeVisible();
 });
+
+test("workspace reporting and milestone membership persist", async ({
+  page,
+}) => {
+  await register(page, "Jordan", crypto.randomUUID() + "@example.com");
+  await page.goto("/team");
+  await page.getByLabel("Workspace name").fill("Research");
+  await button(page, "Create workspace").click();
+  await button(page, "New project").click();
+  await page.getByLabel("Project name").fill("Study");
+  await button(page, "Create project").click();
+  await button(page, "+ New task").click();
+  await page.getByLabel("Task title").fill("Prepare questions");
+  await button(page, "Create task").click();
+  await expect(
+    page.getByText("Prepare questions", { exact: true }),
+  ).toBeVisible();
+  await page.goto("/dashboard?team=");
+  await page.getByText("+ New milestone").click();
+  await page.getByLabel("Milestone name").fill("Interview");
+  await page.getByLabel("Target date").fill("2027-01-01");
+  await page.getByLabel("Prepare questions").check();
+  await button(page, "Save milestone").click();
+  await expect(page.getByText("Milestone saved.")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.locator(".row").filter({ hasText: "Interview" }),
+  ).toContainText("0/1");
+});

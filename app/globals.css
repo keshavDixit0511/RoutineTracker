@@ -118,3 +118,43 @@ form label:has(.account-input) {
 }
 .work button { @apply cursor-pointer; }
 .work button:disabled { @apply cursor-wait; }
+
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f5f6fa;
+  --surface: #fff;
+  --surface-hover: #eceef4;
+  --foreground: #171b28;
+  --text-primary: #171b28;
+  --text-muted: #535b70;
+  --text-disabled: #667088;
+  --border-subtle: #d6dae4;
+  --border-strong: #8991a6;
+  --primary: #825600;
+  --primary-hover: #684500;
+  --accent-gold: #825600;
+  --accent-gold-bg: #fff2cf;
+  --glass-bg: #ffffffed;
+  --glass-border: #cbd0dc;
+  --success: #087342;
+  --info: #2155b4;
+  --error: #bc2531;
+  --warning: #955103;
+}
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+.insights { overflow-wrap: anywhere; }
+.insights .panel { @apply min-w-0 rounded-2xl border border-border bg-surface p-4 md:p-5; }
+.insights h2 { @apply text-lg font-semibold; }
+.insights p { @apply mt-1 text-sm text-text-muted; }
+.insights .row { @apply mt-4 flex items-center justify-between gap-3 border-t border-border py-3; }
+.insights .row span { @apply shrink-0 text-xs tabular-nums; }
+.insights button { @apply cursor-pointer; }
+.insights a:hover, .insights p a { @apply text-primary; }
+:root[data-theme="light"] .text-sky-300 { color: var(--info); }
+:root[data-theme="light"] .text-orange-300 { color: var(--warning); }
+.insights button.bg-primary { @apply text-background; }
+.insights button:disabled { @apply cursor-default opacity-40; }

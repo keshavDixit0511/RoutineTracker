@@ -1,152 +1,174 @@
-"use client"
+"use client";
+import { useState, useMemo, useSyncExternalStore } from "react";
+import { format, parseISO } from "date-fns";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
+import { useBoard } from "@/context/BoardContext";
+import { shift, dayKey } from "@/lib/planner/day";
+import { week, percent } from "@/lib/analytics";
 
-import * as React from "react"
-import { useBoard } from "@/context/BoardContext"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
-import { CheckCircle2, ListTodo, AlertCircle, Clock } from "lucide-react"
-
-export function DashboardView() {
-  const { boardData } = useBoard()
-  
-  if (!boardData) return null
-
-  const { activeProjectId, projects = [], tasks: allTasksMap = {} } = boardData
-  
-  const activeProject = projects.find(p => p.id === activeProjectId)
-  const tasks = Object.values(allTasksMap).filter(t => t.projectId === activeProjectId)
-  
-  const totalTasks = tasks.length
-  const completedTasks = tasks.filter(t => t.status === "Done").length
-  const inProgressTasks = tasks.filter(t => t.status === "In Progress").length
-  const urgentTasks = tasks.filter(t => t.priority === "Urgent" && t.status !== "Done").length
-
+function subscribe(refresh: () => void) {
+  const timer = setInterval(refresh, 30000);
+  return () => clearInterval(timer);
+}
+export function useToday() {
+  return useSyncExternalStore(
+    subscribe,
+    () => dayKey(new Date()),
+    () => "",
+  );
+}
+export function Metrics({ items }: { items: [string, string | number][] }) {
   return (
-    <div className="p-4 md:p-10 flex flex-col gap-6 md:gap-10 w-full max-w-7xl mx-auto custom-scrollbar overflow-y-auto h-full">
-      {/* Header Section */}
-      <div className="space-y-2">
-        <h2 className="text-2xl md:text-4xl font-black text-foreground tracking-tighter uppercase italic">
-          {activeProject?.name || "Dashboard"} <span className="text-primary not-italic tracking-normal">Overview</span>
-        </h2>
-        <p className="text-xs md:text-sm text-text-muted font-medium">Real-time intelligence and project velocity metrics.</p>
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {items.map(([title, value]) => (
+        <div key={title} className="panel">
+          <dt className="text-text-muted">{title}</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+const label = (date: string, pattern = "MMM d") =>
+  format(parseISO(date), pattern);
+export function DashboardView() {
+  const { boardData } = useBoard();
+  const today = useToday();
+  const [offset, setOffset] = useState(0);
+  const [index, select] = useState(6);
+  const stats = useMemo(
+    () => (boardData && today ? week(boardData, shift(today, offset)) : null),
+    [today, boardData, offset],
+  );
+  if (!stats) return <p role="status">Loading your week…</p>;
+  const day = stats.daily[index];
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2>Personal progress</h2>
+          <p>Only you can see these activities.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            aria-label="Previous week"
+            onClick={() => setOffset(offset - 7)}
+          >
+            <ChevronLeft />
+          </button>
+          {label(stats.daily[0].date)} –{" "}
+          {label(stats.daily[6].date, "MMM d, yyyy")}
+          <button
+            aria-label="Next week"
+            disabled={!offset}
+            onClick={() => setOffset(offset + 7)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
       </div>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <Card className="bg-surface/30 border-border/50 backdrop-blur-md shadow-sm transition-all hover:shadow-lg hover:border-primary/30">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 md:pb-3">
-            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted">Total Tasks</CardTitle>
-            <div className="p-2 rounded-lg bg-surface-hover/50 text-text-muted">
-              <ListTodo className="h-4 w-4" />
+      <Metrics
+        items={[
+          ["Plan completed", stats.done + " / " + stats.planned],
+          ["Habit consistency", stats.consistency],
+          ["Focus time", stats.focus + " min"],
+          ["Routine checkoffs", stats.routines],
+        ]}
+      />
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <section className="panel">
+          <h2>Daily progress</h2>
+          <p>Completed activities by scheduled day</p>
+          <div className="my-5 grid grid-cols-7 gap-1">
+            {stats.daily.map(({ date, plan, done }, i) => (
+              <button
+                key={date}
+                aria-label={
+                  label(date, "MMMM d") +
+                  ", " +
+                  done +
+                  " of " +
+                  plan.length +
+                  " activities completed"
+                }
+                aria-pressed={index === i}
+                onClick={() => select(i)}
+                className="flex flex-col items-center gap-2 rounded-xl py-3 text-xs hover:bg-surface-hover aria-pressed:bg-gold-bg aria-pressed:text-primary"
+              >
+                {done}/{plan.length}
+                <span className="flex h-24 w-4 items-end rounded-full bg-border">
+                  <span
+                    className="w-full rounded-full bg-primary"
+                    style={{
+                      height: plan.length ? percent(done, plan.length) : 0,
+                    }}
+                  />
+                </span>
+                <span>
+                  {label(date, "EEE")}
+                  <br />
+                  {label(date, "d")}
+                </span>
+              </button>
+            ))}
+          </div>
+          <h3 className="font-semibold">{label(day.date, "EEEE, MMM d")}</h3>
+          <p>
+            {Math.round(day.focus)} min focused · {day.routines}/{day.total}{" "}
+            routine steps
+          </p>
+          {day.plan.map((t) => (
+            <div className="row" key={t.key}>
+              {t.title}
+              <span>{t.done ? "Done" : "Open"}</span>
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-black text-foreground tracking-tight">{totalTasks}</div>
-            <div className="mt-1 md:mt-2 text-[10px] md:text-xs font-bold text-text-muted uppercase">Global Pool</div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-surface/30 border-border/50 backdrop-blur-md shadow-sm transition-all hover:shadow-lg hover:border-info/30">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 md:pb-3">
-            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted">In Progress</CardTitle>
-            <div className="p-2 rounded-lg bg-info/10 text-info">
-              <Clock className="h-4 w-4" />
+          ))}
+          {!day.plan.length && <p>No personal activities scheduled.</p>}
+        </section>
+        <section className="panel">
+          <h2>Weekly achievements</h2>
+          <p>
+            {stats.finished.length} personal tasks finished · {stats.perfect}{" "}
+            full plans completed
+          </p>
+          {stats.finished.length > 0 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-primary">
+                Finished tasks
+              </summary>
+              {stats.finished.map((t) => (
+                <div key={t.id} className="row">
+                  {t.title}
+                  <span>{label(t.date)}</span>
+                </div>
+              ))}
+            </details>
+          )}
+          <h2 className="mt-6">Daily habit streaks</h2>
+          <p>At the end of this period</p>
+          {stats.habits.map((h) => (
+            <div className="row" key={h.id}>
+              <div>
+                {h.title}
+                <p>
+                  {h.done}/{h.total} days · Best {h.best}
+                </p>
+              </div>
+              <span className="flex items-center gap-1 text-primary">
+                <Flame size={16} />
+                {h.current} days
+              </span>
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-black text-foreground tracking-tight">{inProgressTasks}</div>
-            <div className="mt-1 md:mt-2 text-[10px] md:text-xs font-bold text-info/80 uppercase">Active Cycles</div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-surface/30 border-border/50 backdrop-blur-md shadow-sm transition-all hover:shadow-lg hover:border-success/30">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 md:pb-3">
-            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted">Completed</CardTitle>
-            <div className="p-2 rounded-lg bg-success/10 text-success">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-black text-foreground tracking-tight">{completedTasks}</div>
-            <div className="mt-1 md:mt-2 text-[10px] md:text-xs font-bold text-success/80 uppercase">Finalized Units</div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-error/5 border-error/20 backdrop-blur-md shadow-sm transition-all hover:shadow-lg hover:border-error/40">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 md:pb-3">
-            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-error">Urgent Action</CardTitle>
-            <div className="p-2 rounded-lg bg-error/10 text-error">
-              <AlertCircle className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-black text-error tracking-tight">{urgentTasks}</div>
-            <div className="mt-1 md:mt-2 text-[10px] md:text-xs font-bold text-error/80 uppercase">High Latency Risk</div>
-          </CardContent>
-        </Card>
+          ))}
+          {!stats.habits.length && (
+            <p className="my-4">No daily habits in this period.</p>
+          )}
+          <Link className="mt-4 inline-block text-primary" href="/daily">
+            Open My Day →
+          </Link>
+        </section>
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-         {/* Priority Breakdown */}
-         <Card className="bg-surface/30 border-border/50 backdrop-blur-md col-span-1 rounded-2xl">
-          <CardHeader className="border-b border-border/30 mb-2 md:mb-4 pb-4 md:pb-6">
-            <CardTitle className="text-base md:text-lg font-bold">Priority Allocation</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 md:gap-6 pt-2">
-             {["Urgent", "High", "Medium", "Low"].map(priority => {
-               const count = tasks.filter(t => t.priority === priority).length
-               const percentage = totalTasks > 0 ? (count / totalTasks) * 100 : 0
-               return (
-                 <div key={priority} className="flex flex-col gap-2 md:gap-3">
-                   <div className="flex justify-between items-end">
-                     <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted/80">{priority}</span>
-                     <span className="text-xs md:text-sm font-black text-foreground">{count}</span>
-                   </div>
-                   <div className="h-2 md:h-3 w-full bg-surface-hover/30 rounded-full p-[2px] border border-border/50">
-                     <div 
-                       className={`h-full rounded-full transition-all duration-1000 ease-out shadow-sm ${
-                         priority === "Urgent" ? "bg-gold" : 
-                         priority === "High" ? "bg-error" : 
-                         priority === "Medium" ? "bg-primary" : "bg-text-disabled"
-                       }`} 
-                       style={{ width: `${percentage}%` }}
-                     />
-                   </div>
-                 </div>
-               )
-             })}
-          </CardContent>
-         </Card>
-
-         {/* Recent Tasks */}
-         <Card className="bg-surface/30 border-border/50 backdrop-blur-md col-span-1 lg:col-span-2 rounded-2xl">
-          <CardHeader className="border-b border-border/30 mb-2 md:mb-4 pb-4 md:pb-6">
-            <CardTitle className="text-base md:text-lg font-bold">In-Flight Operations</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 md:gap-4 pt-2">
-             {tasks.filter(t => t.status !== "Done").slice(0, 5).map(task => (
-               <div key={task.id} className="group flex items-center justify-between p-3 md:p-4 rounded-xl border border-border/50 bg-surface/20 hover:bg-surface/50 hover:border-primary/30 transition-all duration-300">
-                 <div className="flex flex-col gap-0.5 md:gap-1">
-                   <span className="font-bold text-foreground text-sm md:text-[15px] group-hover:text-primary transition-colors">{task.title}</span>
-                   <div className="flex items-center gap-2">
-                     <span className="text-[8px] md:text-[10px] font-black uppercase tracking-widest text-text-muted/60">{task.id}</span>
-                     <span className="h-0.5 w-0.5 md:h-1 md:w-1 rounded-full bg-text-disabled" />
-                     <span className="text-[8px] md:text-[10px] font-bold text-text-muted uppercase tracking-tight">{task.status}</span>
-                   </div>
-                 </div>
-                 <div className={`text-[8px] md:text-[10px] font-black px-2 md:px-3 py-0.5 md:py-1 rounded-lg uppercase tracking-tighter border ${
-                   task.priority === "Urgent" ? "bg-gold/10 text-gold border-gold/30" :
-                   "bg-surface-hover/50 text-text-muted border-border/50"
-                 }`}>
-                   {task.priority}
-                 </div>
-               </div>
-             ))}
-             {tasks.filter(t => t.status !== "Done").length === 0 && (
-               <div className="text-center py-8 md:py-12 text-text-muted font-medium italic text-sm">Operational silence. All units clear.</div>
-             )}
-          </CardContent>
-         </Card>
-      </div>
-    </div>
-  )
+    </>
+  );
 }

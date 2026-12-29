@@ -19,7 +19,7 @@ The CLI applies migrations to a new local database. For an existing local stack 
 
 ## Hosted setup
 
-1. Create a Supabase project. Apply the [accounts](supabase/migrations/20261228000100_accounts.sql), [workspaces](supabase/migrations/20261228000200_work.sql) and [My Day](supabase/migrations/20261228000300_my_day.sql) migrations in order, each once, using the SQL editor or the Supabase CLI. Keep row level security enabled.
+1. Create a Supabase project. Apply the [accounts](supabase/migrations/20261228000100_accounts.sql), [workspaces](supabase/migrations/20261228000200_work.sql), [My Day](supabase/migrations/20261228000300_my_day.sql) and [analytics](supabase/migrations/20261228000400_insights.sql) migrations in order, each once, using the SQL editor or the Supabase CLI. Keep row level security enabled.
 2. Configure SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SITE_URL in the app host before building. Use the canonical HTTPS site origin without a path. Restart or rebuild after changes.
 3. Enable email and password login. In Supabase Auth set the Site URL and allow the exact app URLs ending in `/auth/callback` and `/auth/callback?recovery=1`. Use the default confirmation and recovery links and open them in the browser that initiated the request. Configure an email provider before inviting real users.
 4. For Google, create a Google web OAuth client with the callback URL shown in the Supabase provider settings. Store its ID and secret in Supabase, enable Google there and set GOOGLE_AUTH_ENABLED=true on the app host.
@@ -72,3 +72,25 @@ Open `/` or `/daily` and select a day. Use **Plan tasks** to schedule existing p
 - Use **Review day** to reschedule unfinished items and save a private reflection. Personal time blocks, notes and focus history are stored with the owner’s private board.
 
 The assignment feed refreshes every 15 seconds while visible and on window focus. It includes only the signed-in user’s assignments. The private board stores an assignment identifier instead of copying shared task content. Reassignment rotates that identifier so earlier schedules never carry over to another assignee. Old references can remain in the original owner's private snapshot but no longer resolve. Existing deployments need the My Day migration before using this feed.
+
+## Analytics
+
+Open `/dashboard` to review seven days ending today. Use the arrows to move by a week and select any day to inspect its plan. The personal report is computed locally from the signed-in user's private board.
+
+- Daily bars count personal activities on their scheduled date, including rescheduled repeats. They reflect current completion status. Weekly finished tasks use recorded completion timestamps for individual personal tasks, including unscheduled ones. Recurring checkoffs have a scheduled date only.
+- Habit consistency counts checkoffs divided by eligible daily habit dates, starting at creation and stopping before archival. Restoring a habit removes its archive date. Focus totals use recorded local days and exclude breaks. A dash indicates no eligible data.
+- **Workspace** shows shared tasks across active projects. Completion means Done. Overdue means unfinished and due before the viewer’s local date. Pending reviews open the shared task. Milestones group tasks in one project. Owners and managers can add or edit them, and members can view progress. Uncheck a task on its current milestone to make it available elsewhere. Reload to refresh the report.
+
+## Account controls
+
+Use the header to switch color themes on this browser. Under **Your profile**, download a JSON copy of the saved private board, profile, memberships, active assignments, available authored events and notifications. Wait for any pending changes to save. Keep this file private.
+
+Deleting an account requires a sign-in within the past ten minutes and a typed confirmation. Transfer each shared workspace you own to another member. Solo workspaces require explicit removal consent. Shared tasks, comments and activity history remain with the team, including historical author identifiers. Open assignments return to Backlog. The account and private board are permanently deleted from the live database. Deletion does not clear previous exports or backups.
+
+## Release and monitoring
+
+1. Run the release checks in `.github/workflows/ci.yml`. Run the browser suite separately against a disposable local stack with the app running from `npm run build` and `npm run start`. Include CHECK_INVITE_MAIL=1 when the local SMTP settings are configured. These tests create and delete sample accounts.
+2. Follow Hosted setup above. Back up the destination database before migrating. Validate the migration in staging with disposable users, including ownership transfer and account deletion. Verify that the function owner has the required permissions on Supabase Auth. Keep the work schema private.
+3. Import the repository into Vercel as a Next.js app using Node 24, configure the server variables for that environment and deploy to staging. Verify redirects, email, task review, private reports and account controls before promoting the release.
+4. Configure an uptime check against `GET /api/health`. It returns 200 when configuration and the Auth health endpoint are available, otherwise 503. It does not check database migrations or email. Alert on repeated failures and server 5xx responses. The request error hook emits structured `request_error` events with route patterns and error digests. Restrict access to platform logs and avoid logging cookies, personal content or exports.
+5. If a release fails, restore the previous application deployment. The reporting migration is additive. Keep it in place during rollback to retain milestones. Reverting the app cannot undo account deletions.

@@ -46,6 +46,7 @@ const pages = new Map([
   ],
 ]);
 const messages = new Map([
+  ["deleted", "Your account has been deleted."],
   [
     "confirm",
     "Check your email and open the confirmation link in this browser.",
@@ -86,7 +87,7 @@ export default async function AccountPage({
   const register = mode === "register";
   const configured = configuration();
   return (
-    <main className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_top,#25241e,transparent_58%)] p-5">
+    <main className="grid min-h-dvh place-items-center bg-[radial-gradient(ellipse_at_top,var(--accent-gold-bg),transparent_58%)] p-5">
       <div className="w-full max-w-[420px] space-y-7">
         <div className="flex items-center justify-center gap-2 text-xl font-semibold tracking-tight">
           <Layers3 className="text-primary" />
@@ -205,7 +206,13 @@ export default async function AccountPage({
                       <Link href="/">Back to board</Link>
                     )}
                     {mode === "profile" && (
-                      <Link href="/account/password">Change password</Link>
+                      <>
+                        <Link href="/account/password">Change password</Link>
+                        <a href="/api/export">Download my data</a>
+                        <Link className="text-error" href="/account/delete">
+                          Delete account
+                        </Link>
+                      </>
                     )}
                     <form action={signOut}>
                       <button className="cursor-pointer">Sign out</button>

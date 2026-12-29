@@ -33,13 +33,14 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
     ).rows[0].id;
   try {
     await db.exec(`create role anon; create role authenticated;create schema auth;
- create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,last_sign_in_at timestamptz default now());
  create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid')::uuid $$;
  grant usage on schema auth to authenticated;`);
     for (const file of [
       "20261228000100_accounts",
       "20261228000200_work",
       "20261228000300_my_day",
+      "20261228000400_insights",
     ])
       await db.exec(
         readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
@@ -131,12 +132,46 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
       status: "Backlog",
       assignee: null,
     });
+    const milestones = () =>
+      db.query<{ mid: string }>(
+        "select public.save_milestone($1,$2,'Launch','2027-01-01',array[$3::uuid]) mid",
+        [space, project, id],
+      );
+    const report = () =>
+      db.query<{ data: { tasks: { milestone: string }[] } }>(
+        "select public.team_report($1) data",
+        [space],
+      );
+    await act(member);
+    await db.query("insert into private_boards(id,snapshot) values ($1,$2)", [
+      member,
+      JSON.stringify({ title: "Private journal" }),
+    ]);
+    await expect(milestones()).rejects.toThrow(/Manager/);
+    expect(
+      JSON.stringify((await db.query("select public.export_personal()")).rows),
+    ).toContain("Private journal");
+    await act(owner);
+    const mid = (await milestones()).rows[0].mid;
+    expect((await report()).rows[0].data.tasks[0].milestone).toBe(mid);
+    expect(JSON.stringify((await report()).rows)).not.toContain(
+      "Private journal",
+    );
+    expect(
+      JSON.stringify((await db.query("select public.export_personal()")).rows),
+    ).not.toContain("Private journal");
+    await expect(milestones()).rejects.toThrow(/selection/);
+    await db.query(
+      "select public.save_milestone($1,$2,'Next','2027-01-01','{}',$3,array[$4::uuid])",
+      [space, project, mid, id],
+    );
     await change("archive", { id: project, version: 1 });
     await expect(change("comment", { id, body: "No" })).rejects.toThrow(
       /unavailable/,
     );
     for (const id of [outside, manager]) {
       await act(id);
+      await expect(report()).rejects.toThrow(/unavailable/);
       expect((await load(space)).tasks).toHaveLength(0);
       await expect(change("project", { name: "No" })).rejects.toThrow(
         /unavailable/,
@@ -145,6 +180,41 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
         /permission denied/,
       );
     }
+    await act(owner);
+    expect(
+      (
+        await db.query<{ spaces: unknown[] }>(
+          "select public.owned_spaces() spaces",
+        )
+      ).rows[0].spaces,
+    ).toHaveLength(2);
+    const close = (
+      to: string,
+      solo: boolean,
+      confirm = "DELETE " + owner + "@example.com",
+    ) =>
+      db.query("select public.close_account($1,$2,$3)", [
+        confirm,
+        JSON.stringify({ [space]: to }),
+        solo,
+      ]);
+    await expect(close(member, true, "wrong")).rejects.toThrow(/sign-in/);
+    await expect(close(outside, true)).rejects.toThrow(/successor/);
+    await expect(close(member, false)).rejects.toThrow(/solo/);
+    await close(member, true);
+    await act(member);
+    expect(
+      (await db.query("select public.team_report($1)->>'role' role", [space]))
+        .rows,
+    ).toEqual([{ role: "Owner" }]);
+    await db.exec("reset role");
+    expect(
+      (await db.query("select id from auth.users where id=$1", [owner])).rows,
+    ).toEqual([]);
+    expect(
+      (await db.query("select id from work.spaces where id=$1", [another]))
+        .rows,
+    ).toEqual([]);
   } finally {
     await db.close();
   }

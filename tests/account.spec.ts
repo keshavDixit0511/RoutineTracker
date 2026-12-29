@@ -90,3 +90,52 @@ test("recover the account through the local test mailbox", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByLabel("Display name")).toBeVisible();
 });
+
+test("mobile dashboard, theme, private export and deletion", async ({
+  page,
+}, info) => {
+  const email = crypto.randomUUID() + "@example.com";
+  await page.setViewportSize({ width: 375, height: 810 });
+  await page.goto("/account/register");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(crypto.randomUUID());
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Display name").fill("River");
+  await page.getByRole("button", { name: "Open my board" }).click();
+  const field = page.getByLabel("New personal activity");
+  await field.fill("Read privately");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/board"));
+  await field.press("Enter");
+  expect((await saved).ok()).toBeTruthy();
+  await page.getByLabel("Open menu").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByLabel("Open menu").click();
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByText("Personal progress")).toBeVisible();
+  await expect(page.getByText("Read privately")).toBeVisible();
+  await page.getByLabel("Toggle color theme").click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByText("Read privately")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("mobile.png") });
+  expect(
+    await page
+      .locator(".insights")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBeTruthy();
+  await page.getByRole("link", { name: "Workspace", exact: true }).click();
+  await expect(page.getByText("create a workspace")).toBeVisible();
+  await expect(page.getByText("Read privately")).toHaveCount(0);
+  const download = await page.request.get("/api/export");
+  expect(download.headers()["content-disposition"]).toContain("attachment");
+  expect((await download.json()).privateBoard).toBeTruthy();
+  await page.getByLabel("Your profile").click();
+  await page.getByText("Delete account").click();
+  await page.getByLabel(/Type DELETE/).fill("DELETE " + email);
+  await page.getByText("Permanently delete account").click();
+  await expect(page.getByText("Your account has been deleted.")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/account\/login/);
+});
