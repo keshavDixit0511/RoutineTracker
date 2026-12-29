@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { Bell, Menu } from "lucide-react";
+import { FocusClock } from "@/components/pomodoro/FocusClock";
 import { useBoard } from "@/context/BoardContext";
 import Link from "next/link";
 
@@ -43,7 +44,9 @@ export function Header({ onMenuClick }: HeaderProps) {
     if (pathname === "/tasks") return "My Tasks";
     if (pathname === "/team") return "Workspaces";
 
-    if (pathname === "/" && boardData) {
+    if (pathname === "/" || pathname === "/daily") return "My Day";
+    if (pathname === "/pomodoro") return "Focus";
+    if (pathname === "/board" && boardData) {
       const activeProject = boardData.projects?.find(
         (p) => p.id === boardData.activeProjectId,
       );
@@ -68,6 +71,7 @@ export function Header({ onMenuClick }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-2 md:gap-4">
+        <FocusClock />
         <Link
           href="/team?inbox=1"
           aria-label="Workspace inbox"

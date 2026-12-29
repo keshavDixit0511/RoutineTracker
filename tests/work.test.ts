@@ -18,6 +18,12 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
         ])
       ).rows[0].v,
     );
+  const assigned = async () =>
+    (
+      await db.query<{ feed: { key: string }[] }>(
+        "select public.my_assignments() feed",
+      )
+    ).rows[0].feed;
   let space = "";
   const change = async (op: string, fields: object = {}) =>
     (
@@ -30,7 +36,11 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
  create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid')::uuid $$;
  grant usage on schema auth to authenticated;`);
-    for (const file of ["20261228000100_accounts", "20261228000200_work"])
+    for (const file of [
+      "20261228000100_accounts",
+      "20261228000200_work",
+      "20261228000300_my_day",
+    ])
       await db.exec(
         readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
       );
@@ -69,12 +79,15 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
       priority: "High",
     };
     await change("task", fields);
+    expect(await assigned()).toEqual([]);
     await act(member);
     const {
       tasks: [task],
       alerts,
     } = await load();
     const id = task.id;
+    const [original] = await assigned();
+    expect(original).toMatchObject({ id, title: "Checkout" });
     expect(alerts[0].body).toBe("Assigned to you");
     await expect(change("project", { name: "No" })).rejects.toThrow(/Manager/);
     await expect(
@@ -107,6 +120,10 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
     await change("move", { id, version: 6, status: "Done" });
     expect((await load()).tasks[0].events).toHaveLength(8);
     await change("editTask", { ...fields, id, assignee: manager, version: 7 });
+    expect((await assigned())[0].key).not.toBe(original.key);
+    await act(member);
+    expect(await assigned()).toEqual([]);
+    await act(manager);
     await change("move", { id, version: 8, status: "Todo" });
     await act(owner);
     await change("remove", { id: manager });

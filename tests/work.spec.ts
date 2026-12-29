@@ -70,6 +70,20 @@ test("owner invites two users, manager assigns and reviews member work", async (
     await button(manager, "Create task").click();
     await expect(member.getByText("Build checkout")).toBeVisible();
     await expect(button(member, "+ New task")).toHaveCount(0);
+    await member.goto("/");
+    await member.getByRole("button", { name: /Plan tasks \(1/ }).click();
+    await member.getByText("Build checkout").click();
+    await member.getByLabel("Start time").fill("10:45");
+    const saved = member.waitForResponse((r) => r.url().endsWith("/api/board"));
+    await button(member, "Save plan").click();
+    expect((await saved).status()).toBe(200);
+    await expect(member.getByText("Due 2030-04-03")).toBeVisible();
+    await member.reload();
+    await expect(member.getByText("10:45", { exact: false })).toBeVisible();
+    const shared = await (await manager.request.get("/api/work")).json();
+    expect(shared.tasks[0].due).toBe("2030-04-03");
+    expect(shared.tasks[0]).not.toHaveProperty("block");
+    await member.goto("/team");
     await button(member, "My work").click();
     await expect(member.getByText(/High · 2030-04-03/)).toBeVisible();
     await member.getByText("Build checkout").click();
@@ -108,7 +122,7 @@ test("owner invites two users, manager assigns and reviews member work", async (
     await button(manager, "Archive").click();
     await button(manager, "Restore").click();
     await expect(button(manager, "Archive")).toBeVisible();
-    await member.goto("/");
+    await member.goto("/board");
     await expect(member.getByText("Build checkout")).toHaveCount(0);
   } finally {
     await manager.close();

@@ -21,13 +21,13 @@ test("protected board, registration, private save, sign out and sign in", async 
   await page.goto("/daily");
   const other = await page.context().newPage();
   await other.goto("/daily");
-  await expect(other.getByPlaceholder("Add a precision task...")).toBeVisible();
-  const task = page.getByPlaceholder("Add a precision task...");
+  await expect(other.getByLabel("New personal activity")).toBeVisible();
+  const task = page.getByLabel("New personal activity");
   await task.fill("Buy oranges");
   const save = page.waitForResponse((r) => r.url().endsWith("/api/board"));
   await task.press("Enter");
   expect((await save).status()).toBe(200);
-  const stale = other.getByPlaceholder("Add a precision task...");
+  const stale = other.getByLabel("New personal activity");
   await stale.fill("Other edit");
   await stale.press("Enter");
   await expect(other.getByText(/Another tab changed/)).toBeVisible();
