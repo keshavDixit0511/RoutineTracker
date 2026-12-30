@@ -41,7 +41,7 @@ test("the accounts migration isolates profile and board reads and writes", async
  create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid')::uuid $$;
  grant usage on schema auth to authenticated;`);
     await db.exec(
-      readFileSync("supabase/migrations/20261228000100_accounts.sql", "utf8"),
+      readFileSync("supabase/migrations/20261230190645_accounts.sql", "utf8"),
     );
     await db.exec(`set role authenticated; set test.uid='${first}';
  insert into profiles values ('${first}','Alex');

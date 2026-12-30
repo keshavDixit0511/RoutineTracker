@@ -37,10 +37,11 @@ test("workspace roles, invitations, review, reassignment, stale writes and remov
  create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid')::uuid $$;
  grant usage on schema auth to authenticated;`);
     for (const file of [
-      "20261228000100_accounts",
-      "20261228000200_work",
-      "20261228000300_my_day",
-      "20261228000400_insights",
+      "20261230190645_accounts",
+      "20261230190702_work",
+      "20261230190706_my_day",
+      "20261230190714_insights",
+      "20261230190854_work_rls",
     ])
       await db.exec(
         readFileSync("supabase/migrations/" + file + ".sql", "utf8"),

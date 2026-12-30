@@ -19,7 +19,11 @@ The CLI applies migrations to a new local database. For an existing local stack 
 
 ## Hosted setup
 
-1. Create a Supabase project. Apply the [accounts](supabase/migrations/20261228000100_accounts.sql), [workspaces](supabase/migrations/20261228000200_work.sql), [My Day](supabase/migrations/20261228000300_my_day.sql) and [analytics](supabase/migrations/20261228000400_insights.sql) migrations in order, each once, using the SQL editor or the Supabase CLI. Keep row level security enabled.
+The migration filenames match the hosted Supabase history. If an existing local stack recorded the original 20261228 versions, reconcile its local migration history before applying new migrations. Do not replay the initial schema over existing tables.
+
+For an isolated hosted connection in this workspace, use a git-ignored .env.hosted file with the project URL, publishable key and matching SITE_URL. Start a built app with `node --use-env-proxy --env-file=.env.hosted node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3100`. Keep the disposable test stack on port 3000.
+
+1. Create a Supabase project. Apply the [accounts](supabase/migrations/20261230190645_accounts.sql), [workspaces](supabase/migrations/20261230190702_work.sql), [My Day](supabase/migrations/20261230190706_my_day.sql), [analytics](supabase/migrations/20261230190714_insights.sql) and [workspace row security](supabase/migrations/20261230190854_work_rls.sql) migrations in order, each once, using the SQL editor or the Supabase CLI. Keep row level security enabled.
 2. Configure SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SITE_URL in the app host before building. Use the canonical HTTPS site origin without a path. Restart or rebuild after changes.
 3. Enable email and password login. In Supabase Auth set the Site URL and allow the exact app URLs ending in `/auth/callback` and `/auth/callback?recovery=1`. Use the default confirmation and recovery links and open them in the browser that initiated the request. Configure an email provider before inviting real users.
 4. For Google, create a Google web OAuth client with the callback URL shown in the Supabase provider settings. Store its ID and secret in Supabase, enable Google there and set GOOGLE_AUTH_ENABLED=true on the app host.
